@@ -1,24 +1,21 @@
 import React from 'react';
 import { Btn, SecHead, LoopVideo, Photo, FIcon, Faq, Calc } from './ui.jsx';
-import { PHONE, EMAIL, NAV, HERO_FACTS, CLIENTS, FEATURES, MATERIALS, USE_CASES, STEPS, APPLY_STEPS, SPECS, REVIEW } from './data.js';
+import { PHONE, EMAIL, NAV, HERO_FACTS, CLIENTS, FEATURES, MATERIALS, USE_CASES, STEPS, APPLY_STEPS, SPECS, REVIEW, PRICE, rubles } from './data.js';
 
 const Logo = () => (
-  <a className="logo" href="#top" aria-label="Фрейм">
-    <span className="logo-mark" aria-hidden="true" />
-    <span>фрейм</span>
-    <small>UV DTF</small>
-  </a>
+  <a className="logo" href="#top" aria-label="Фрейм, в начало страницы" />
 );
 
 export default function App() {
   const [menu, setMenu] = React.useState(false);
   const [sent, setSent] = React.useState(false);
+  const [estimate, setEstimate] = React.useState('');
 
   return (
     <div className="fp" id="top">
       {/* HERO */}
       <section className="hero">
-        <LoopVideo name="A" mobile eager className="hero-video" />
+        <LoopVideo name="Thermos" poster="/img/p113.jpg" mobilePoster="/img/p269.jpg" eager className="hero-video" />
         <div className="hero-scrim" />
 
         <header className="hdr wrap">
@@ -41,10 +38,10 @@ export default function App() {
 
         <div className="hero-in wrap">
           <div className="label hero-label">UV DTF-печать · Пермь · доставка по России</div>
-          <h1>Объёмные наклейки для мерча и&nbsp;брендирования</h1>
-          <p className="hero-sub">Переносим логотип на готовые изделия из стекла, металла, дерева, текстиля и пластика. С рельефом, фольгой и точной вырубкой по контуру.</p>
+          <h1>Объёмные наклейки для&nbsp;мерча и&nbsp;брендирования</h1>
+          <p className="hero-sub">Печатаем логотипы и&nbsp;иллюстрации с&nbsp;рельефным лаком и&nbsp;фольгой. Переносим на&nbsp;стекло, металл, дерево, текстиль и&nbsp;пластик.</p>
           <div className="hero-cta">
-            <Btn size="lg" href="#contact">Запросить расчёт</Btn>
+            <Btn size="lg" href="#calc">Рассчитать стоимость</Btn>
             <Btn kind="ghost-light" size="lg" href="#materials">Смотреть образцы</Btn>
           </div>
           <dl className="facts">
@@ -108,7 +105,7 @@ export default function App() {
       {/* ПРИМЕНЕНИЕ */}
       <section className="sec wrap" id="use">
         <SecHead label="Применение" title="Где это работает"
-          lead="Брендируем готовые изделия малыми и средними тиражами — без минимальной партии и долгого производства." />
+          lead="Нанесём логотип на готовые изделия или напечатаем наклейки для самостоятельного переноса." />
         <div className="use-grid">
           {USE_CASES.map(u => (
             <article key={u.t} className="use">
@@ -121,6 +118,17 @@ export default function App() {
             </article>
           ))}
         </div>
+        <article className="sticker-pack">
+          <div className="pack-copy">
+            <div className="label">Стикерпаки</div>
+            <h3>Шутки, которые понимают только свои</h3>
+            <p>Соберите любимые фразы коллег и&nbsp;персонажей компании на&nbsp;одном листе. Такой стикерпак можно вложить в&nbsp;новогодний подарок или подарить новичку в&nbsp;первый рабочий день.</p>
+            <Btn href="#calc">Рассчитать тираж</Btn>
+          </div>
+          <div className="pack-print">
+            <img src="/img/frame-stickers.webp" alt="Фирменный стикерпак ФРЕЙМ с офисными шутками" loading="lazy" decoding="async" />
+          </div>
+        </article>
       </section>
 
       {/* ПРОЦЕСС */}
@@ -169,16 +177,16 @@ export default function App() {
       <section className="sec wrap" id="calc">
         <div className="split split-calc">
           <div>
-            <SecHead label="Расчёт" title="Оцените бюджет заранее"
-              lead="Калькулятор показывает ориентировочную стоимость печати. Минимальная сумма заказа — 1 500 ₽." />
+            <SecHead label="Расчёт" title="Сколько стоит печать"
+              lead="Укажите размеры листа и количество листов. Цветная печать и лак уже входят в стоимость." />
             <dl className="plain">
-              <div><dt>Ширина</dt><dd>до 27,5 см</dd></div>
-              <div><dt>Длина</dt><dd>любая</dd></div>
-              <div><dt>Лак</dt><dd>матовый / глянцевый</dd></div>
-              <div><dt>Фольга</dt><dd>золото, серебро, голографика</dd></div>
+              <div><dt>До {PRICE.area.toLocaleString('ru-RU')} м² включительно</dt><dd>{rubles(PRICE.min)}</dd></div>
+              <div><dt>Свыше {PRICE.area.toLocaleString('ru-RU')} м²</dt><dd>{rubles(PRICE.perM2)}/м²</dd></div>
+              <div><dt>Фольга</dt><dd>+{PRICE.foilPercent}% к заказу</dd></div>
             </dl>
+            <p className="price-note">Минимальный заказ равен одному листу 27&nbsp;×&nbsp;100&nbsp;см. На&nbsp;нём можно разместить несколько разных наклеек.</p>
           </div>
-          <Calc />
+          <Calc onRequest={setEstimate} />
         </div>
       </section>
 
@@ -204,7 +212,7 @@ export default function App() {
         <div className="split split-form">
           <div>
             <SecHead label="Заявка" title="Рассчитаем ваш проект за 20 минут"
-              lead="Опишите задачу или приложите макет. Менеджер уточнит детали, пришлёт расчёт и сроки." />
+              lead="Опишите задачу или пришлите макет на почту. Менеджер уточнит детали, стоимость и сроки." />
             <ul className="contact-list">
               <li><span className="label">Телефон</span><a href={'tel:' + PHONE.replace(/\s/g, '')}>{PHONE}</a></li>
               <li><span className="label">Почта</span><a href={'mailto:' + EMAIL}>{EMAIL}</a></li>
@@ -212,6 +220,13 @@ export default function App() {
             </ul>
           </div>
           <form className="form" onSubmit={e => { e.preventDefault(); setSent(true); }}>
+            {estimate && (
+              <div className="estimate">
+                <div className="label">Ваш расчёт</div>
+                <p>{estimate}</p>
+                <button type="button" onClick={() => setEstimate('')}>Убрать расчёт</button>
+              </div>
+            )}
             <label><span className="label">Имя</span><input name="name" required autoComplete="name" /></label>
             <label><span className="label">Компания</span><input name="company" autoComplete="organization" /></label>
             <label><span className="label">Телефон или почта</span><input name="contact" required /></label>
@@ -229,7 +244,6 @@ export default function App() {
         <div className="foot-grid">
           <div>
             <Logo />
-            <p>Рекламное производство. Печатаем на всём.</p>
           </div>
           <div><div className="label">Контакты</div><p>{PHONE}<br />{EMAIL}</p></div>
           <div><div className="label">Адрес</div><p>Пермь, бульвар Гагарина, 86 Б,<br />2 этаж</p></div>

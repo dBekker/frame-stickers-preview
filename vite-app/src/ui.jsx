@@ -1,5 +1,6 @@
 import React from 'react';
-import { FAQS, calcPrice } from './data.js';
+import { FAQS, PRICE, calcPrice, rubles } from './data.js';
+import './calc.css';
 
 export const Btn = ({ children, kind = 'primary', size, href, type, full, onClick }) => {
   const cls = `btn btn-${kind}${size ? ' btn-' + size : ''}${full ? ' btn-full' : ''}`;
@@ -15,29 +16,50 @@ export const SecHead = ({ label, title, lead, light }) => (
   </div>
 );
 
-// Зацикленное видео без звука: играет только в зоне видимости,
-// при prefers-reduced-motion остаётся постером.
-export const LoopVideo = ({ name, mobile, eager, className, pos }) => {
+function useMediaQuery(query) {
+  const [matches, setMatches] = React.useState(() => window.matchMedia(query).matches);
+  React.useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
+export const LoopVideo = ({ name, poster, mobilePoster, eager, className, pos }) => {
   const ref = React.useRef(null);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const portrait = useMediaQuery('(max-aspect-ratio: 1/1)');
+  const mobile = portrait && Boolean(mobilePoster);
+  const base = `/video/hero${name}`;
+  const video = base + (mobile ? '_720x1280' : '_1920x1080');
+  const cover = mobile ? mobilePoster : poster || `${base}_poster_1920x1080.jpg`;
+  const style = pos ? { objectPosition: pos } : undefined;
+
   React.useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) v.play().catch(() => {});
       else v.pause();
     }, { threshold: 0.15 });
     io.observe(v);
-    return () => io.disconnect();
-  }, []);
-  const base = `/video/hero${name}`;
+    return () => {
+      io.disconnect();
+      v.pause();
+    };
+  }, [video, reducedMotion]);
+
+  if (reducedMotion) {
+    return <img className={className} src={cover} alt="" style={style} loading={eager ? 'eager' : 'lazy'} />;
+  }
   return (
-    <video ref={ref} className={className} muted loop playsInline preload={eager ? 'auto' : 'none'}
-      poster={`${base}_poster_1920x1080.jpg`} style={pos ? { objectPosition: pos } : undefined}>
-      {mobile && <source src={`${base}_720x1280.webm`} type="video/webm" media="(max-aspect-ratio: 3/4)" />}
-      {mobile && <source src={`${base}_720x1280.mp4`} type="video/mp4" media="(max-aspect-ratio: 3/4)" />}
-      <source src={`${base}_1920x1080.webm`} type="video/webm" />
-      <source src={`${base}_1920x1080.mp4`} type="video/mp4" />
+    <video key={video} ref={ref} className={className} muted loop playsInline preload={eager ? 'auto' : 'none'}
+      poster={cover} style={style}>
+      <source src={`${video}.webm`} type="video/webm" />
+      <source src={`${video}.mp4`} type="video/mp4" />
     </video>
   );
 };
@@ -82,53 +104,95 @@ export const Faq = () => {
   );
 };
 
-const Slider = ({ label, val, set, min, max, step = 0.5, unit }) => (
-  <label className="slider">
-    <span className="slider-top">
-      <span className="label">{label}</span>
-      <span className="slider-val">{val}<small>{unit}</small></span>
-    </span>
-    <input type="range" min={min} max={max} step={step} value={val} onChange={e => set(parseFloat(e.target.value))} />
-    <span className="slider-range"><span>{min}</span><span>{max}</span></span>
-  </label>
-);
+function centimetres(input) {
+  const value = input.trim().replace(',', '.');
+  return /^\d*(?:\.\d{0,2})?$/.test(value) ? Number(value) : NaN;
+}
 
-export const Calc = () => {
-  const [w, setW] = React.useState(20);
-  const [l, setL] = React.useState(10);
-  const [lam, setLam] = React.useState('матовый');
-  const [sheets, setSheets] = React.useState(1);
-  const total = calcPrice(w, l, lam, sheets);
+export const Calc = ({ onRequest }) => {
+  const [width, setWidth] = React.useState('27');
+  const [length, setLength] = React.useState('100');
+  const [sheets, setSheets] = React.useState('1');
+  const [varnish, setVarnish] = React.useState('матовый');
+  const [foil, setFoil] = React.useState(false);
+
+  const widthCm = centimetres(width);
+  const lengthCm = centimetres(length);
+  const count = /^\d+$/.test(sheets) ? Number(sheets) : NaN;
+  const widthOk = widthCm > 0 && widthCm <= 27.5;
+  const lengthOk = lengthCm > 0 && Number.isFinite(lengthCm);
+  const countOk = count > 0 && Number.isSafeInteger(count);
+  const area = widthCm * lengthCm * count / 10000;
+  const total = calcPrice(area, foil);
+  const areaText = area.toLocaleString('ru-RU', { maximumFractionDigits: 8 }) + ' м²';
+
+  let error = '';
+  if (!widthOk) error = 'Введите ширину от 0,01 до 27,5 см.';
+  else if (!lengthOk) error = 'Укажите длину в сантиметрах, до двух знаков после запятой.';
+  else if (!countOk) error = 'Укажите целое количество листов от 1.';
+  else if (total > Number.MAX_SAFE_INTEGER / 100) error = 'Для такого объёма уточните стоимость у менеджера.';
+
+  function requestQuote(event) {
+    event.preventDefault();
+    if (error) return;
+    const dimensions = widthCm.toLocaleString('ru-RU') + ' × ' + lengthCm.toLocaleString('ru-RU') + ' см';
+    const finish = varnish + ' лак, ' + (foil ? 'с фольгой' : 'без фольги');
+    onRequest?.([dimensions, 'листов: ' + count, areaText, finish, rubles(total)].join(' · '));
+    window.location.hash = 'contact';
+  }
+
   return (
-    <div className="calc">
-      <div className="calc-sliders">
-        <Slider label="Ширина" val={w} set={setW} min={3} max={27.5} unit="см" />
-        <Slider label="Длина" val={l} set={setL} min={3} max={100} step={1} unit="см" />
+    <form className="calc" aria-label="Калькулятор стоимости печати" onSubmit={requestQuote}>
+      <div className="calc-inputs">
+        <label>
+          <span>Ширина, см</span>
+          <input inputMode="decimal" value={width} onChange={e => setWidth(e.target.value)}
+            aria-invalid={!widthOk} aria-describedby={!widthOk ? 'calc-error' : undefined} />
+        </label>
+        <label>
+          <span>Длина, см</span>
+          <input inputMode="decimal" value={length} onChange={e => setLength(e.target.value)}
+            aria-invalid={!lengthOk} aria-describedby={!lengthOk ? 'calc-error' : undefined} />
+        </label>
+        <div className="calc-count">
+          <label htmlFor="calc-sheets">Листов</label>
+          <div className="calc-stepper">
+            <button type="button" aria-label="Уменьшить количество листов"
+              disabled={!countOk || count === 1} onClick={() => setSheets(String(count - 1))}>−</button>
+            <input id="calc-sheets" inputMode="numeric" value={sheets} onChange={e => setSheets(e.target.value)}
+              aria-invalid={!countOk} aria-describedby={!countOk ? 'calc-error' : undefined} />
+            <button type="button" aria-label="Увеличить количество листов"
+              disabled={count === Number.MAX_SAFE_INTEGER} onClick={() => setSheets(countOk ? String(count + 1) : '1')}>+</button>
+          </div>
+        </div>
       </div>
-      <div className="calc-row">
-        <div className="label">Лак</div>
-        <div className="seg">
-          {['без лака', 'матовый', 'глянцевый'].map(o => (
-            <button key={o} className={lam === o ? 'on' : ''} onClick={() => setLam(o)}>{o}</button>
+      {error && <p className="calc-error" id="calc-error" role="alert">{error}</p>}
+
+      <fieldset className="calc-varnish">
+        <legend>Лак</legend>
+        <div>
+          {['матовый', 'глянцевый'].map(option => (
+            <label key={option}>
+              <input type="radio" name="varnish" checked={varnish === option}
+                value={option} onChange={() => setVarnish(option)} />
+              <span>{option}</span>
+            </label>
           ))}
         </div>
-      </div>
-      <div className="calc-row">
-        <div className="label">Количество листов</div>
-        <div className="qty">
-          <button onClick={() => setSheets(Math.max(1, sheets - 1))} aria-label="Меньше">−</button>
-          <span>{sheets}</span>
-          <button onClick={() => setSheets(Math.min(100, sheets + 1))} aria-label="Больше">+</button>
-        </div>
-      </div>
+      </fieldset>
+      <label className="calc-foil">
+        <span>Фольга <strong>+{PRICE.foilPercent}%</strong></span>
+        <input type="checkbox" role="switch" checked={foil} onChange={e => setFoil(e.target.checked)} />
+      </label>
+
       <div className="calc-total">
-        <div>
-          <div className="label">Ориентировочно</div>
-          <div className="calc-sum">{total.toLocaleString('ru-RU')} ₽</div>
-        </div>
-        <Btn href="#contact">Отправить на расчёт</Btn>
+        <output aria-live="polite">
+          <span>Площадь заказа{!error && ' · ' + areaText}</span>
+          <strong className="calc-sum">{error ? '—' : rubles(total)}</strong>
+        </output>
+        <button type="submit" className="btn btn-primary" disabled={!!error}>Перейти к заявке</button>
       </div>
-      <p className="calc-note">{w} × {l} см · {lam} · {sheets} л. Точную стоимость подтвердит менеджер после проверки макета.</p>
-    </div>
+      <p className="calc-note">Точную стоимость подтвердит менеджер после проверки макета.</p>
+    </form>
   );
 };
